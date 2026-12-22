@@ -194,7 +194,7 @@ def add_employee(body: EmployeeCreate):
 
 @app.patch("/employees/{employee_id}", response_model=Employee)
 def update_employee(employee_id: int, body: EmployeeUpdate):
-    changes = body.model_dump(exclude_unset=True)
+       changes = body.model_dump(exclude_unset=True)
     if not changes:
         raise HTTPException(status_code=400, detail="No fields to update")
 
