@@ -7,7 +7,7 @@ POST /chat  -> send the conversation so far, optionally with a user_id so the
 import os
 import sqlite3
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from groq import Groq
@@ -59,7 +59,7 @@ def build_system_prompt(conn: sqlite3.Connection, user_id: int | None) -> str:
 
 
 @router.post("", response_model=ChatResponse)
-def chat(body: ChatRequest, conn: sqlite3.Connection = Depends(get_connection)):
+def chat(body: ChatRequest, conn: Annotated[sqlite3.Connection, Depends(get_connection)]):
     system_prompt = build_system_prompt(conn, body.user_id)
     messages = [{"role": "system", "content": system_prompt}]
     messages += [m.model_dump() for m in body.messages]

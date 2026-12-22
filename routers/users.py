@@ -1,6 +1,7 @@
 """Routes for the `users` table: /users and everything under it."""
 
 import sqlite3
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
@@ -48,7 +49,7 @@ def fetch_user_or_404(conn: DbConn, user_id: int) -> sqlite3.Row:
 
 # 1. Get user by name
 @router.get("/by-name/{name}", response_model=UserOut)
-def get_user_by_name(name: str, conn: DbConn = Depends(get_connection)):
+def get_user_by_name(name: str, conn: Annotated[DbConn, Depends(get_connection)]):
     """Match first name, last name, or "first last" (case-insensitive).
 
     The users table has no username column, so the name is matched against
@@ -72,14 +73,14 @@ def get_user_by_name(name: str, conn: DbConn = Depends(get_connection)):
 
 # 2. Get all users
 @router.get("", response_model=list[UserOut])
-def get_all_users(conn: DbConn = Depends(get_connection)):
+def get_all_users(conn: Annotated[DbConn, Depends(get_connection)]):
     rows = conn.execute(f"SELECT {USER_COLUMNS} FROM users ORDER BY id").fetchall()
     return [row_to_user(r) for r in rows]
 
 
 # 3. Add user
 @router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-def add_user(payload: UserCreate, conn: DbConn = Depends(get_connection)):
+def add_user(payload: UserCreate, conn: Annotated[DbConn, Depends(get_connection)]):
     ensure_email_available(conn, payload.email)
     try:
         cur = conn.execute(
@@ -105,7 +106,7 @@ def add_user(payload: UserCreate, conn: DbConn = Depends(get_connection)):
 
 # 4. Delete user
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_user(user_id: int, conn: DbConn = Depends(get_connection)):
+def delete_user(user_id: int, conn: Annotated[DbConn, Depends(get_connection)]):
     fetch_user_or_404(conn, user_id)
     conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
 
@@ -113,7 +114,7 @@ def delete_user(user_id: int, conn: DbConn = Depends(get_connection)):
 # 5. Update user details (partial)
 @router.patch("/{user_id}", response_model=UserOut)
 def update_user_details(
-    user_id: int, payload: UserUpdate, conn: DbConn = Depends(get_connection)
+    user_id: int, payload: UserUpdate, conn: Annotated[DbConn, Depends(get_connection)]
 ):
     fetch_user_or_404(conn, user_id)
 
