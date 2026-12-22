@@ -13,9 +13,6 @@ __pycache__/
 .venv/
 venv/
 
-# Databases (contain employee data; keep them out of git)
-*.db
-
 # Test coverage
 htmlcov/
 .coverage
