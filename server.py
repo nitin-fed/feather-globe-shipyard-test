@@ -9,11 +9,12 @@ Override the database location with the DB_PATH environment variable.
 
 import os
 import sqlite3
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
-from typing import Iterator, Literal, Optional
+from typing import Annotated, Literal
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, status
@@ -83,29 +84,29 @@ def fetch_employee_or_404(conn: sqlite3.Connection, employee_id: int) -> sqlite3
 class EmployeeCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
     email: str = Field(..., max_length=100, pattern=EMAIL_PATTERN)
-    age: Optional[int] = Field(None, ge=0, le=150)
-    date_of_joining: Optional[str] = Field(
+    age: int | None = Field(None, ge=0, le=150)
+    date_of_joining: str | None = Field(
         None, description="YYYY-MM-DD; defaults to today", pattern=r"^\d{4}-\d{2}-\d{2}$"
     )
-    credit_card_number: Optional[str] = Field(None, max_length=32)
+    credit_card_number: str | None = Field(None, max_length=32)
 
 
 class EmployeeUpdate(BaseModel):
     # Every field is optional; only the fields you send are changed.
-    name: Optional[str] = Field(None, min_length=1, max_length=100)
-    email: Optional[str] = Field(None, max_length=100, pattern=EMAIL_PATTERN)
-    age: Optional[int] = Field(None, ge=0, le=150)
-    date_of_joining: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
-    credit_card_number: Optional[str] = Field(None, max_length=32)
+    name: str | None = Field(None, min_length=1, max_length=100)
+    email: str | None = Field(None, max_length=100, pattern=EMAIL_PATTERN)
+    age: int | None = Field(None, ge=0, le=150)
+    date_of_joining: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    credit_card_number: str | None = Field(None, max_length=32)
 
 
 class Employee(BaseModel):
     id: int
     name: str
     email: str
-    age: Optional[int]
-    date_of_joining: Optional[str]
-    credit_card_number: Optional[str]
+    age: int | None
+    date_of_joining: str | None
+    credit_card_number: str | None
     is_active: bool
 
 
@@ -123,18 +124,18 @@ def get_employees(limit: int = 100, offset: int = 0):
 # Declared before /employees/{employee_id} so "search" is not parsed as an id.
 @app.get("/employees/search", response_model=list[Employee])
 def search_employees(
-    name: Optional[str] = Query(None, description="Case-insensitive part of the name"),
-    email: Optional[str] = Query(None, description="Case-insensitive part of the email"),
-    min_age: Optional[int] = Query(None, ge=0, le=150),
-    max_age: Optional[int] = Query(None, ge=0, le=150),
-    joined_after: Optional[date] = Query(
-        None, description="Joined strictly after this date (YYYY-MM-DD)"
-    ),
-    joined_before: Optional[date] = Query(
-        None, description="Joined strictly before this date (YYYY-MM-DD)"
-    ),
-    limit: int = Query(100, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
+    name: Annotated[str | None, Query(description="Case-insensitive part of the name")] = None,
+    email: Annotated[str | None, Query(description="Case-insensitive part of the email")] = None,
+    min_age: Annotated[int | None, Query(ge=0, le=150)] = None,
+    max_age: Annotated[int | None, Query(ge=0, le=150)] = None,
+    joined_after: Annotated[
+        date | None, Query(description="Joined strictly after this date (YYYY-MM-DD)")
+    ] = None,
+    joined_before: Annotated[
+        date | None, Query(description="Joined strictly before this date (YYYY-MM-DD)")
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     # Each clause is a fixed string; user values only ever go in as bound parameters.
     clauses: list[str] = []
@@ -211,7 +212,6 @@ def delete_employee(employee_id: int):
     with get_conn() as conn:
         fetch_employee_or_404(conn, employee_id)
         conn.execute("DELETE FROM employees WHERE id = ?", (employee_id,))
-    return None
 
 
 # ---------- AI chat (Groq) ----------
@@ -223,7 +223,7 @@ class ChatMessage(BaseModel):
 
 class ChatRequest(BaseModel):
     messages: list[ChatMessage] = Field(..., min_length=1, max_length=50)
-    user_id: Optional[int] = Field(None, description="Employee id the chat is about")
+    user_id: int | None = Field(None, description="Employee id the chat is about")
 
 
 class ChatResponse(BaseModel):
@@ -239,7 +239,7 @@ def get_groq_client() -> Groq:
     return Groq()
 
 
-def build_system_prompt(conn: sqlite3.Connection, employee_id: Optional[int]) -> str:
+def build_system_prompt(conn: sqlite3.Connection, employee_id: int | None) -> str:
     prompt = "You are a helpful AI assistant inside an employee directory application. Be concise."
     if employee_id is None:
         return prompt

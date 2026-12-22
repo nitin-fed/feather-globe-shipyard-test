@@ -5,12 +5,11 @@ from contextlib import closing
 from datetime import date
 
 import pytest
+from conftest import FakeGroq
 from fastapi import HTTPException
 from groq import Groq
 
 import server
-from conftest import FakeGroq
-
 
 # ---------- helpers ----------
 
@@ -28,10 +27,9 @@ def first_employee(client, **overrides):
 # ---------- database helper ----------
 
 def test_get_conn_rolls_back_when_block_raises(db_path):
-    with pytest.raises(RuntimeError):
-        with server.get_conn() as conn:
-            conn.execute("INSERT INTO employees (name, email) VALUES ('x', 'x@example.com')")
-            raise RuntimeError("boom")
+    with pytest.raises(RuntimeError), server.get_conn() as conn:
+        conn.execute("INSERT INTO employees (name, email) VALUES ('x', 'x@example.com')")
+        raise RuntimeError("boom")
 
     with closing(sqlite3.connect(db_path)) as conn:
         assert conn.execute("SELECT COUNT(*) FROM employees").fetchone()[0] == 4
