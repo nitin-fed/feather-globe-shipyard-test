@@ -1,0 +1,27 @@
+# Environment files
+.env
+.env.*
+!.env.sample
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Databases (contain employee data; keep them out of git)
+*.db
+
+# Test coverage
+htmlcov/
+.coverage
+coverage.xml
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
