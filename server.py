@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 
 load_dotenv()  # read GROQ_API_KEY / GROQ_MODEL from server/.env
 
-print("----> AA <----- Webhook text triggered ------->  AA <-----")
+print("----> A <----- Webhook text triggered ------->  A <-----")
 
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
