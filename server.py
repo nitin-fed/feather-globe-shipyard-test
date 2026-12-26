@@ -4,16 +4,18 @@ Employee REST API backed by the `employees` table in the `users` SQLite database
 Run:
     uv run uvicorn server:app --reload
 
-Override the database location with the DB_PATH environment variable.
+The database location comes only from DB_PATH in .env.
 """
 
+import hashlib
+import hmac
 import os
+import secrets
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
 from functools import lru_cache
-from pathlib import Path
 from typing import Annotated, Literal
 
 from dotenv import load_dotenv
@@ -24,13 +26,12 @@ from pydantic import BaseModel, Field
 
 load_dotenv()  # read GROQ_API_KEY / GROQ_MODEL from server/.env
 
+print("----> A <----- Webhook text triggered ------->  AB <-----")
 
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
-# Default: <project>/db/users.db, resolved from this file so it works from any working directory.
-# Override with the DB_PATH environment variable if needed.
-DEFAULT_DB_PATH = Path(__file__).resolve().parent / "db" / "users.db"
-DB_PATH = os.getenv("DB_PATH", str(DEFAULT_DB_PATH))
+# Set DB_PATH in .env (e.g. DB_PATH=/path/to/users.db). No default: the app never guesses a file.
+DB_PATH = os.getenv("DB_PATH")
 
 app = FastAPI(title="Employee API")
 
@@ -47,6 +48,8 @@ app.add_middleware(
 
 @contextmanager
 def get_conn() -> Iterator[sqlite3.Connection]:
+    if not DB_PATH:
+        raise RuntimeError("DB_PATH is not set; add it to .env")
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -276,3 +279,68 @@ def chat(body: ChatRequest):
 
     reply = completion.choices[0].message.content or ""
     return ChatResponse(reply=reply)
+
+
+# ---------- authentication (employee_auth table) ----------
+
+PBKDF2_ITERATIONS = 600_000
+
+
+def hash_password(password: str) -> str:
+    """Format used for employee_auth.password_hash: pbkdf2_sha256$<salt>$<hex digest>."""
+    salt = secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), salt.encode("utf-8"), PBKDF2_ITERATIONS
+    )
+    return f"pbkdf2_sha256${salt}${digest.hex()}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        scheme, salt, expected = stored.split("$")
+    except ValueError:
+        return False
+    if scheme != "pbkdf2_sha256":
+        return False
+    digest = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), salt.encode("utf-8"), PBKDF2_ITERATIONS
+    )
+    return hmac.compare_digest(digest.hex(), expected)
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(..., min_length=1, max_length=100)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class LoginResponse(BaseModel):
+    employee_id: int
+    username: str
+
+
+@app.post("/auth/login", response_model=LoginResponse, tags=["auth"])
+def login(body: LoginRequest):
+    with get_conn() as conn:
+        row = conn.execute(
+            """
+            SELECT a.employee_id, a.username, a.password_hash, e.is_active
+            FROM employee_auth AS a
+            JOIN employees AS e ON e.id = a.employee_id
+            WHERE a.username = ?
+            """,
+            (body.username,),
+        ).fetchone()
+
+        # Same error for unknown user, wrong password and inactive employee.
+        if (
+            row is None
+            or not bool(row["is_active"])
+            or not verify_password(body.password, row["password_hash"])
+        ):
+            raise HTTPException(status_code=401, detail="Invalid username or password")
+
+        conn.execute(
+            "UPDATE employee_auth SET last_login_at = CURRENT_TIMESTAMP WHERE employee_id = ?",
+            (row["employee_id"],),
+        )
+    return LoginResponse(employee_id=row["employee_id"], username=row["username"])
