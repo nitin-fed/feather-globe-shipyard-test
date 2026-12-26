@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 
 load_dotenv()  # read GROQ_API_KEY / GROQ_MODEL from server/.env
 
-print("----> ABBB <----- Webhook text triggered ------->  AB <-----")
+print("----> ABBBCB <----- Webhook text triggered ------->  AB <-----")
 
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
@@ -195,7 +195,7 @@ def add_employee(body: EmployeeCreate):
 
 @app.patch("/employees/{employee_id}", response_model=Employee)
 def update_employee(employee_id: int, body: EmployeeUpdate):
-       changes = body.model_dump(exclude_unset=True)
+    changes = body.model_dump(exclude_unset=True)
     if not changes:
         raise HTTPException(status_code=400, detail="No fields to update")
 
