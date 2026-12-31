@@ -22,6 +22,21 @@ CREATE TABLE employees (
 );
 """
 
+EMPLOYEE_AUTH_SCHEMA = """
+CREATE TABLE employee_auth (
+    id            INTEGER PRIMARY KEY,
+    employee_id   INTEGER NOT NULL UNIQUE,
+    username      TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT    NOT NULL,
+    created_at    TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_login_at TEXT,
+    FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
+);
+"""
+
+# Hashing is slow by design (PBKDF2); do it once for the whole session.
+PASSWORD_HASH = server.hash_password("correct-horse")
+
 SEED_ROWS = [
     ("Alice Johnson", "alice.johnson@example.com", 29, "2019-03-15", "5766-6930-7590-4934"),
     ("Brian Smith", "brian.smith@example.com", 34, "2017-07-01", "6893-3401-4351-4278"),
@@ -36,10 +51,19 @@ def db_path(tmp_path, monkeypatch):
     path = tmp_path / "users.db"
     with closing(sqlite3.connect(path)) as conn:
         conn.execute(EMPLOYEES_SCHEMA)
+        conn.execute(EMPLOYEE_AUTH_SCHEMA)
         conn.executemany(
             "INSERT INTO employees (name, email, age, date_of_joining, credit_card_number)"
             " VALUES (?, ?, ?, ?, ?)",
             SEED_ROWS,
+        )
+        conn.execute(
+            "INSERT INTO employee_auth (employee_id, username, password_hash) VALUES (?, ?, ?)",
+            (1, "alice.johnson", PASSWORD_HASH),
+        )
+        conn.execute(
+            "INSERT INTO employee_auth (employee_id, username, password_hash) VALUES (?, ?, ?)",
+            (4, "dev.patel", PASSWORD_HASH),
         )
         conn.commit()  # closing() does not commit; without this the seed rows are lost
     monkeypatch.setattr(server, "DB_PATH", str(path))

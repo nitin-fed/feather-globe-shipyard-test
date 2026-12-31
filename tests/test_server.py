@@ -437,3 +437,61 @@ def test_chat_without_api_key_reports_a_502_with_the_reason(client, monkeypatch)
 def test_chat_rejects_invalid_requests(client, groq, body):
     assert client.post("/chat", json=body).status_code == 422
     assert groq.calls == []
+
+
+# ---------- database configuration ----------
+
+def test_get_conn_requires_db_path(monkeypatch):
+    monkeypatch.setattr(server, "DB_PATH", None)
+
+    with pytest.raises(RuntimeError, match="DB_PATH is not set"), server.get_conn():
+        pass
+
+
+# ---------- POST /auth/login ----------
+
+def login(client, username, password):
+    return client.post("/auth/login", json={"username": username, "password": password})
+
+
+def test_login_with_valid_credentials(client, db_rows):
+    response = login(client, "alice.johnson", "correct-horse")
+
+    assert response.status_code == 200
+    assert response.json() == {"employee_id": 1, "username": "alice.johnson"}
+    assert db_rows("SELECT last_login_at IS NOT NULL AS seen FROM employee_auth WHERE employee_id = 1") == [{"seen": 1}]
+
+
+def test_login_username_is_case_insensitive(client):
+    assert login(client, "ALICE.JOHNSON", "correct-horse").status_code == 200
+
+
+def test_login_wrong_password(client):
+    response = login(client, "alice.johnson", "wrong")
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Invalid username or password"}
+
+
+def test_login_unknown_user_gets_the_same_error(client):
+    response = login(client, "nobody", "correct-horse")
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Invalid username or password"}
+
+
+def test_login_inactive_employee_is_rejected(client, db_path):
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.execute("UPDATE employees SET is_active = 0 WHERE id = 1")
+        conn.commit()
+
+    assert login(client, "alice.johnson", "correct-horse").status_code == 401
+
+
+def test_login_missing_fields_return_422(client):
+    assert client.post("/auth/login", json={"username": "alice.johnson"}).status_code == 422
+
+
+def test_verify_password_rejects_malformed_hashes():
+    assert server.verify_password("x", "not-a-hash") is False
+    assert server.verify_password("x", "md5$abc$def") is False
