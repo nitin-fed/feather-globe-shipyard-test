@@ -110,8 +110,7 @@ class Employee(BaseModel):
     age: int | None
     date_of_joining: str | None
     credit_card_number: str | None
-    is_active: bool
-
+    # is_active: bool
 
 # ---------- endpoints ----------
 
