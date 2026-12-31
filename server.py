@@ -106,7 +106,7 @@ class EmployeeUpdate(BaseModel):
 class Employee(BaseModel):
     id: int
     name: str
-    email: str
+    email: str | None
     age: int | None
     date_of_joining: str | None
     credit_card_number: str | None
