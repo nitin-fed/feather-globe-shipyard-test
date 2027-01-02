@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 
 load_dotenv()  # read GROQ_API_KEY / GROQ_MODEL from server/.env
 
-print("----> A <----- Webhook text triggered ------->  AB <-----")
+print("----> How to break PR <----- Webhook text triggered ------->  AB <-----")
 
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
@@ -42,7 +42,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 
 # ---------- database helpers ----------
 
@@ -110,8 +109,7 @@ class Employee(BaseModel):
     age: int | None
     date_of_joining: str | None
     credit_card_number: str | None
-    is_active: bool
-
+    # is_active: bool
 
 # ---------- endpoints ----------
 
