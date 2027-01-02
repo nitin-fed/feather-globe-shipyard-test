@@ -43,7 +43,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
 # ---------- database helpers ----------
 
 @contextmanager
